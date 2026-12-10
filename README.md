@@ -93,7 +93,7 @@ A CPU-only machine will run, but far too slowly for a conversation.
 
 ```bash
 apt-get update && apt-get install -y ffmpeg libegl1 libgles2 libgl1
-git clone https://github.com/<your-user>/realtime-ai-avatar-call.git
+git clone https://github.com/JawadMohmmad06/realtime-ai-avatar-call.git
 cd realtime-ai-avatar-call
 pip install torch==2.8.0 torchvision==0.23.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
 pip install -r requirements.txt
