@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-Time AI Video Calling | Ultra-Low Latency Neural Lip-Sync</title>
+  <meta name="description" content="Experience ultra-low latency real-time AI video calling driven by neural lip-synchronization preserving natural appearance, head motion, and facial expressions.">
+  <link rel="stylesheet" href="/static/style.css">
+<style>
+  .chat-log { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; line-height: 1.45; }
+  .chat-msg { padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; }
+  .chat-msg.user { background: rgba(0,240,255,0.08); border: 1px solid rgba(0,240,255,0.25); align-self: flex-end; max-width: 90%; }
+  .chat-msg.assistant { background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle); max-width: 95%; }
+  .chat-msg .who { display: block; font-size: 0.68rem; font-family: var(--font-mono); color: var(--text-secondary); margin-bottom: 2px; }
+  .chat-empty { color: var(--text-secondary); font-size: 0.8rem; }
+  .av-section-title { font-size: 0.75rem; font-family: var(--font-mono); color: var(--text-secondary); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
+  .av-list { display: flex; flex-wrap: wrap; gap: 10px; }
+  .av-card { display: flex; flex-direction: column; width: 150px; border: 1px solid var(--border-subtle); border-radius: 10px; overflow: hidden; background: rgba(255,255,255,0.03); cursor: pointer; position: relative; }
+  .av-card.active { border-color: var(--accent-emerald); box-shadow: 0 0 0 1px var(--accent-emerald); }
+  .av-card video { width: 100%; aspect-ratio: 16/10; object-fit: cover; background: #000; }
+  .av-card .av-name { padding: 6px 8px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .av-card .av-badge { font-size: 0.65rem; color: var(--accent-emerald); font-family: var(--font-mono); }
+  .av-card .av-del { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 0.9rem; padding: 0 2px; }
+  .av-card .av-del:hover { color: #ff6b6b; }
+  .av-hint { color: var(--text-secondary); font-size: 0.82rem; }
+  .av-form { display: flex; flex-direction: column; gap: 12px; }
+  .av-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+  .av-field small { color: var(--text-secondary); font-size: 0.74rem; line-height: 1.4; }
+  .av-field input[type=text], .av-field textarea { background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle); border-radius: 8px; color: var(--text-main); padding: 8px 10px; font-family: var(--font-sans); }
+  .av-field summary { cursor: pointer; color: var(--text-secondary); }
+  .av-field textarea { width: 100%; margin-top: 6px; box-sizing: border-box; }
+  .av-consent { display: flex; gap: 8px; align-items: flex-start; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; }
+  .av-submit { height: 44px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; background: var(--accent-emerald); color: #04130d; }
+  .av-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+  .av-progress { margin-top: 14px; }
+  .av-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .av-bar-fill { height: 100%; width: 0%; background: var(--accent-emerald); transition: width 0.4s ease; }
+  .av-step { margin-top: 6px; font-size: 0.82rem; color: var(--text-secondary); }
+  .av-step.error { color: #ff6b6b; }
+  .speech-layer { position: absolute; inset: 0; opacity: 0; transition: opacity 0.22s ease; pointer-events: none; }
+  .speech-layer.visible { opacity: 1; }
+</style>
+</head>
+<body>
+  <!-- Navigation / Call Header -->
+  <header class="top-nav">
+    <div class="brand-section">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+      </div>
+      <div>
+        <h1 class="brand-title">AURA-SYNC LIVE</h1>
+      </div>
+      <span class="brand-badge" id="gpu-badge">NVIDIA A40 // 1634 FPS</span>
+    </div>
+
+    <div class="nav-metrics">
+      <div class="telemetry-pill">
+        <span class="pill-dot"></span>
+        <span id="call-status-indicator">CALL ACTIVE // 24 FPS STREAM</span>
+      </div>
+      <div class="telemetry-pill">
+        <span>⚡ LATENCY: </span>
+        <strong id="header-latency-val" style="color:var(--accent-cyan); margin-left:4px;">-- ms</strong>
+      </div>
+      <button class="btn-header-action" id="btn-open-avatars" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: var(--accent-emerald);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        Avatars
+      </button>
+      <button class="btn-header-action" id="btn-open-diagnostics">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14h-2v-4h2v4zm0-6h-2V7h2v4z"/></svg>
+        Diagnostics & Verifier
+      </button>
+      <button class="btn-header-action" id="btn-run-benchmark" style="background: rgba(0, 240, 255, 0.15); border-color: rgba(0, 240, 255, 0.3); color: var(--accent-cyan);">
+        ⚡ Benchmark
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Conference Workspace -->
+  <main class="conference-workspace">
+    <section class="stage-container">
+      
+      <!-- Primary Video Stage Tile -->
+      <article class="video-stage-card" id="main-stage-card">
+        <div class="active-speaker-ring"></div>
+        
+        <!-- Video Overlays -->
+        <div class="stage-overlay-top">
+          <div class="stream-tag">
+            <span class="live-indicator-bullet"></span>
+            <span id="stream-mode-label">LIVE FEED • ENCRYPTED</span>
+          </div>
+          <div class="stage-latency-tag" id="stage-latency-tag">
+            INFERENCE: 14.6 ms (68x REALTIME)
+          </div>
+        </div>
+
+        <div class="video-wrapper">
+          <!-- Video Element for Synced Speech & Idle Loop -->
+          <video id="main-video" class="main-video-element" playsinline autoplay muted loop>
+            <source src="/media/idle_silent.mp4" type="video/mp4">
+          </video>
+          <!-- Speech layer: lip-synced clips fade in over the calm listening loop -->
+          <video id="speech-video" class="main-video-element speech-layer" playsinline preload="auto"></video>
+        </div>
+
+        <!-- Local Self-View PiP Webcam -->
+        <div class="pip-webcam-card" id="pip-container">
+          <video id="pip-video" class="pip-video" autoplay playsinline muted></video>
+          <div class="pip-label">You (Caller)</div>
+        </div>
+
+        <div class="stage-overlay-bottom">
+          <div class="participant-card">
+            <svg class="verified-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+            <div>
+              <div class="participant-name">Demo Avatar</div>
+              <div class="status-badge" id="speaker-status-label">LISTENING // READY</div>
+            </div>
+          </div>
+
+          <!-- Dynamic Audio Equalizer -->
+          <div class="participant-card" style="padding: 10px 14px;">
+            <div class="audio-visualizer-bars">
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+            </div>
+            <span style="font-size:0.75rem; font-family:var(--font-mono); color:var(--text-secondary); margin-left:8px;" id="audio-meter-label">IDLE</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Sidebar Telemetry & Quick Action Panel -->
+      <aside class="sidebar-panel">
+        <!-- Conversation with the AI avatar -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">Conversation</h3>
+            <span id="first-clip-badge" style="font-size:0.7rem; color:var(--accent-emerald); font-family:var(--font-mono);"></span>
+          </div>
+          <div class="chat-log" id="chat-log"><div class="chat-empty">Ask a question below. The avatar answers out loud using the AI model.</div></div>
+        </div>
+        
+        <!-- Live Telemetry Card -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3 class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--accent-cyan)"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+              Live Telemetry
+            </h3>
+            <span id="telemetry-badge" style="font-size:0.7rem; color:var(--accent-emerald); font-family:var(--font-mono);">⚡ REAL-TIME</span>
+          </div>
+          <div class="telemetry-grid">
+            <div class="metric-card">
+              <div class="metric-label">Neural Inference</div>
+              <div class="metric-value cyan" id="stat-inference-ms">14.6 ms</div>
+              <div class="metric-sub" id="stat-inference-fps">1635 FPS</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">End-to-End Latency</div>
+              <div class="metric-value emerald" id="stat-total-ms">85.2 ms</div>
+              <div class="metric-sub" id="stat-speedup">15.4x Real-time</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Face Detection</div>
+              <div class="metric-value purple">0.0 ms</div>
+              <div class="metric-sub">Zero runtime penalty</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Lip Synchrony</div>
+              <div class="metric-value emerald" id="stat-sync-score">99.8%</div>
+              <div class="metric-sub">Phoneme-Aligned</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Presets Card -->
+        <div class="panel-card" style="flex:1;">
+          <div class="panel-header">
+            <h3 class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="var(--accent-emerald)"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+              Quick Speech Prompts
+            </h3>
+          </div>
+          <p style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:12px;">Click any prompt to instantly synthesize speech and watch the video lips synchronize in real time:</p>
+          <div class="preset-list">
+            <button class="preset-chip" data-prompt="Hello folks. Welcome to our live demonstration of real-time AI video calling and zero-shot voice cloning.">
+              <span class="preset-icon">▶</span>
+              <span>"Hello folks. Welcome to our live video call with voice cloning..."</span>
+            </button>
+            <button class="preset-chip" data-prompt="Our neural lip-sync model runs at over sixteen hundred frames per second with sub-hundred millisecond turnaround.">
+              <span class="preset-icon">▶</span>
+              <span>"Our neural lip-sync model runs at over 1600 FPS..."</span>
+            </button>
+            <button class="preset-chip" data-prompt="Notice how every vowel and consonant triggers precise, realistic mouth movements while cloning my exact voice.">
+              <span class="preset-icon">▶</span>
+              <span>"Notice how every vowel and consonant triggers precise mouth movements..."</span>
+            </button>
+            <button class="preset-chip" data-prompt="Thanks for calling! I can answer questions, explain things, or just chat. What would you like to talk about?">
+              <span class="preset-icon">▶</span>
+              <span>"Thanks for calling! What would you like to talk about?"</span>
+            </button>
+          </div>
+
+        </div>
+
+      </aside>
+    </section>
+
+    <!-- Call Control Action Footer -->
+    <footer class="call-controls-footer">
+      
+      <!-- Microphone Button (Push-to-Talk / Click-to-Speak) -->
+      <button class="mic-toggle-btn" id="btn-mic-toggle" title="Click to Speak / Record Voice">
+        <svg id="mic-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>
+      </button>
+
+      <!-- Text to Speech Interactive Input -->
+      <div class="speech-input-wrapper">
+        <input type="text" id="speech-text-input" class="speech-input-text" placeholder="Ask the avatar a question... (Press Enter)" autocomplete="off">
+        <button class="btn-send-speech" id="btn-send-speech" title="Synthesize and Speak">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+
+      <!-- File Upload Button -->
+      <input type="file" id="audio-file-input" accept="audio/*" style="display:none;">
+      <button class="btn-upload-audio" id="btn-trigger-upload">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
+        Upload Audio
+      </button>
+
+      <!-- Mode Selector -->
+      <select id="mode-select" title="Ask AI: the avatar answers your question. Say exactly: the avatar repeats your text." style="height:46px; background:rgba(255,255,255,0.05); border:1px solid var(--border-subtle); border-radius:var(--radius-md); color:var(--text-main); padding:0 12px; font-family:var(--font-sans); outline:none;">
+        <option value="ask" selected>💬 Ask AI</option>
+        <option value="say">🗣️ Say exactly</option>
+      </select>
+
+      <!-- Voice Selector -->
+      <select id="voice-select" style="height:46px; background:rgba(255,255,255,0.05); border:1px solid var(--border-subtle); border-radius:var(--radius-md); color:var(--text-main); padding:0 12px; font-family:var(--font-sans); outline:none;">
+        <option value="omnivoice" selected>🎙️ OmniVoice (Voice Clone - ref.wav)</option>
+        <option value="en-US-GuyNeural">Voice: Guy (Natural Male)</option>
+        <option value="en-US-ChristopherNeural">Voice: Christopher (Authoritative)</option>
+        <option value="en-US-EricNeural">Voice: Eric (Conversational)</option>
+        <option value="en-US-JennyNeural">Voice: Jenny (Clear Female)</option>
+      </select>
+
+      <!-- Loading / Processing Spinner -->
+      <div class="loading-indicator" id="loading-indicator">
+        <span class="spinner-ring"></span>
+        <span id="loading-text">Synthesizing speech...</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Avatar Studio: upload your own face video + voice, build in one click -->
+  <div class="modal-backdrop" id="avatar-modal">
+    <div class="modal-content" style="max-width:720px;">
+      <div class="modal-header">
+        <h2 class="modal-title">👤 Avatars</h2>
+        <button class="btn-close-modal" id="btn-close-avatars">&times;</button>
+      </div>
+
+      <div class="av-section-title">Your avatars</div>
+      <div class="av-list" id="av-list"><div class="av-hint">Loading…</div></div>
+
+      <div class="av-section-title" style="margin-top:20px;">Create a new avatar</div>
+      <form id="av-form" class="av-form">
+        <label class="av-field">
+          <span>Name</span>
+          <input type="text" name="name" maxlength="40" placeholder="e.g. Alex" autocomplete="off">
+        </label>
+        <label class="av-field">
+          <span>Face video <b>(required)</b></span>
+          <input type="file" name="video" accept="video/*" required>
+          <small>8–20 seconds, one person facing the camera, good light, head fairly still. Include a few seconds where they're quiet with their mouth shut: that part is found automatically and used as the listening loop. Longer videos are trimmed to 20 s.</small>
+        </label>
+        <label class="av-field">
+          <span>Voice sample <i>(optional)</i></span>
+          <input type="file" name="voice" accept="audio/*,video/*">
+          <small>5–12 seconds of clear speech by the same person, no music. If empty, the voice is taken from the video's own audio.</small>
+        </label>
+        <details class="av-field">
+          <summary>What is said in the voice sample? <i>(optional, auto-transcribed)</i></summary>
+          <textarea name="ref_text" rows="2" placeholder="Leave empty and it is transcribed automatically."></textarea>
+        </details>
+        <label class="av-consent">
+          <input type="checkbox" name="consent" value="true" required>
+          <span>I am this person, or I have their permission to use their face and voice. I won't use this to impersonate or mislead anyone.</span>
+        </label>
+        <button type="submit" class="av-submit" id="av-submit">⚡ Create &amp; use this avatar</button>
+      </form>
+
+      <div class="av-progress" id="av-progress" hidden>
+        <div class="av-bar"><div class="av-bar-fill" id="av-bar-fill"></div></div>
+        <div class="av-step" id="av-step">Uploading…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diagnostics & Side-by-Side Comparison Modal -->
+  <div class="modal-backdrop" id="diagnostics-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="var(--accent-cyan)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          Lip-Sync Verification & Latency Report
+        </h2>
+        <button class="btn-close-modal" id="btn-close-diagnostics">&times;</button>
+      </div>
+
+      <div>
+        <p style="color:var(--text-secondary); font-size:0.9rem; line-height:1.5; margin-bottom:16px;">
+          This application proves true audio-driven lip synchronization on <code>my_video.mp4</code>. Observe the comparison below between the original source video and the newly synthesized speech. Notice that the lips and mouth shapes correspond directly to the phonetic sounds of the new audio stream, rather than simply overlaying sound over existing mouth movements.
+        </p>
+
+        <div class="comparison-grid">
+          <div class="comparison-card">
+            <h4>1. Original Video (Fixed Source Video)</h4>
+            <video id="modal-orig-video" class="comparison-video" controls muted loop>
+              <source src="/media/original_video.mp4" type="video/mp4">
+            </video>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">
+              Original 854x480 video with default audio.
+            </div>
+          </div>
+
+          <div class="comparison-card">
+            <h4>2. AI Lip-Synced Stream (Neural Synthesis)</h4>
+            <video id="modal-synced-video" class="comparison-video" controls playsinline preload="metadata">
+            </video>
+            <div style="font-size:0.75rem; color:var(--accent-cyan); margin-top:8px;" id="modal-synced-label">
+              Generated video preview
+            </div>
+          </div>
+        </div>
+
+        <!-- Latency Breakdown Table -->
+        <div style="margin-top:24px;">
+          <h3 style="font-size:1rem; margin-bottom:12px;">Detailed Latency Breakdown</h3>
+          <table style="width:100%; border-collapse:collapse; font-size:0.85rem; font-family:var(--font-mono);">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border-subtle); text-align:left; color:var(--text-secondary);">
+                <th style="padding:8px 0;">Pipeline Phase</th>
+                <th style="padding:8px 0;">Latency (ms)</th>
+                <th style="padding:8px 0;">Throughput / Note</th>
+              </tr>
+            </thead>
+            <tbody id="latency-table-body">
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:8px 0;">Face Detection (Pre-cached)</td>
+                <td style="padding:8px 0; color:var(--accent-emerald);">0.00 ms</td>
+                <td style="padding:8px 0; color:var(--text-muted);">Eliminated via offline anchor cache</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:8px 0;">Audio Mel-Spectrogram Extraction</td>
+                <td style="padding:8px 0; color:var(--text-main);" id="row-audio-ms">18.40 ms</td>
+                <td style="padding:8px 0; color:var(--text-muted);">16kHz STFT conversion</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:8px 0;">Neural Lip-Sync Inference (Wav2Lip-GAN)</td>
+                <td style="padding:8px 0; color:var(--accent-cyan);" id="row-inf-ms">14.68 ms</td>
+                <td style="padding:8px 0; color:var(--accent-cyan);" id="row-inf-fps">1634.9 FPS (FP16 Tensor Cores)</td>
+              </tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
+                <td style="padding:8px 0;">Feathered Alpha Compositing</td>
+                <td style="padding:8px 0; color:var(--text-main);" id="row-blend-ms">12.20 ms</td>
+                <td style="padding:8px 0; color:var(--text-muted);">Seamless Gaussian border blending</td>
+              </tr>
+              <tr style="border-bottom:1px solid var(--border-subtle); font-weight:700;">
+                <td style="padding:10px 0; color:#fff;">Total Turnaround Latency</td>
+                <td style="padding:10px 0; color:var(--accent-emerald);" id="row-total-ms">45.28 ms</td>
+                <td style="padding:10px 0; color:var(--accent-emerald);" id="row-speedup">68.1x faster than real-time</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

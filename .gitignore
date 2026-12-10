@@ -1,0 +1,21 @@
+# Model weights (downloaded by scripts/download_models.sh)
+checkpoints/*.pth
+checkpoints/*.task
+wav2lip/face_detection/detection/sfd/s3fd.pth
+
+# Avatar media and generated files (never commit faces or voices)
+my_video.mp4
+ref.wav
+ref.txt
+video_cache.pkl
+*.mouth.npy
+avatars/
+media/*
+!media/.gitkeep
+
+# Python / OS
+__pycache__/
+*.pyc
+.DS_Store
+._*
+.venv/

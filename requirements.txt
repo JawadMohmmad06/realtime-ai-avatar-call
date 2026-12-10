@@ -1,0 +1,35 @@
+# Core Deep Learning & Audio Processing
+torch>=2.6.0  # transformers needs >=2.6 (tested: 2.8.0+cu128)
+torchvision
+torchaudio
+opencv-python-headless>=4.8.0
+scipy>=1.10.0
+numpy>=1.24.0
+soundfile>=0.12.0
+librosa>=0.10.0
+tqdm>=4.65.0
+
+# Web Framework & Streaming
+fastapi>=0.100.0
+uvicorn>=0.23.0
+websockets>=11.0
+aiofiles>=23.0.0
+python-multipart>=0.0.6
+
+# Voice Cloning & Text-To-Speech
+omnivoice>=0.2.0
+transformers>=4.40.0
+accelerate>=0.29.0
+safetensors>=0.4.0
+
+# Fixes found while deploying
+jinja2>=3.1.6      # needed by apply_chat_template
+filelock>=3.20     # older filelock breaks huggingface_hub downloads
+edge-tts>=6.1.0
+
+# Closed-mouth detection for the listening loop.
+# MediaPipe is installed separately with --no-deps (its wheel pulls in a second OpenCV
+# build that conflicts with opencv-python-headless). See README "Install".
+absl-py
+flatbuffers
+matplotlib
