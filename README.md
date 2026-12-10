@@ -13,6 +13,12 @@ words. The first words arrive in about 2–3 seconds.
 
 Everything runs on one GPU. No paid APIs are needed.
 
+## Demo video
+
+▶️ **[Watch the demo (Google Drive)](https://drive.google.com/drive/folders/1u0TKtarMu5OUafGr9Y_gcbRXur5fTh5j?usp=sharing)**
+
+The demo uses an avatar made with the consent of the person shown.
+
 > **Use it responsibly.** Only create avatars of yourself or of people who have given you
 > permission. Don't use this to impersonate real people, public figures included, or to
 > make content meant to mislead. The app asks for this confirmation on every upload.
